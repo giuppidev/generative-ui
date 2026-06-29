@@ -1,0 +1,24 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><style>html,body,#root{margin:0;width:100%;height:100%;background:transparent}iframe{width:100%;height:100%;border:0;background:transparent}</style></head>
+<body><div id="root"></div><script>
+(() => {
+  let guest = null;
+  const pending = [];
+  const sendReady = () => parent.postMessage({ jsonrpc:'2.0', method:'ui/notifications/sandbox-proxy-ready', params:{} }, '*');
+  window.addEventListener('message', event => {
+    if (event.source === parent) {
+      const message = event.data;
+      if (message && message.method === 'ui/notifications/sandbox-resource-ready') {
+        guest = document.createElement('iframe');
+        guest.setAttribute('sandbox', message.params?.sandbox || 'allow-scripts allow-forms');
+        guest.srcdoc = message.params?.html || '';
+        document.getElementById('root').replaceChildren(guest);
+        guest.addEventListener('load', () => pending.splice(0).forEach(item => guest.contentWindow.postMessage(item, '*')));
+      } else if (guest?.contentWindow) guest.contentWindow.postMessage(message, '*');
+      else pending.push(message);
+    } else if (guest && event.source === guest.contentWindow) parent.postMessage(event.data, '*');
+  });
+  sendReady();
+})();
+</script></body></html>
